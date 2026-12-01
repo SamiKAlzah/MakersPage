@@ -112,13 +112,27 @@ export function actionHTML(product, qty, variant = 'card') {
   return stepperHTML(product, qty);
 }
 
+// A frame selects the single sale item within a supplier photo. Percentages are
+// relative to the original, so the same framing works for both image sizes.
+export function productPhoto(image, size, alt = '') {
+  const attributes = `src="${esc(image[size])}" alt="${esc(alt)}" width="${image.w}" height="${image.h}" ${size === 's' ? 'loading="lazy"' : ''} decoding="async"`;
+  if (!image.frame) return `<img ${attributes}>`;
+  const [x, y, width, height] = image.frame;
+  const ratio = (width * image.w) / (height * image.h);
+  const frameStyle = `width:${Math.min(1, ratio) * 94}%; aspect-ratio:${ratio}`;
+  const imageStyle = `width:${10000 / width}%; height:${10000 / height}%; left:${-100 * x / width}%; top:${-100 * y / height}%`;
+  const outline = image.outline?.map(([px, py]) => `${Number(px)}% ${Number(py)}%`).join(', ');
+  const mask = outline ? `; clip-path:polygon(${outline})` : '';
+  return `<span class="photo-frame" style="${frameStyle}"><img ${attributes} style="${imageStyle}${mask}"></span>`;
+}
+
 export function cardHTML(product, qty, catName) {
   const img = product.images[0];
   const unit = unitLabel(product);
   return `
     <li class="card">
       <a class="card-media" href="#/p/${product.id}" tabindex="-1" aria-hidden="true">
-        ${img ? `<img src="${esc(img.s)}" alt="" width="420" height="420" loading="lazy" decoding="async">` : shapeIcon(product.cat)}
+        ${img ? productPhoto(img, 's') : shapeIcon(product.cat)}
       </a>
       <div class="card-body">
         <span class="card-cat">${shapeIcon(product.cat)} ${esc(catName)}</span>
@@ -225,7 +239,7 @@ export function detailHTML({ product, qty, category, related, qtyOf }) {
             .map(
               (im, i) => `
             <button type="button" class="thumb" data-thumb="${i}" aria-label="الصورة ${i + 1}"${i === 0 ? ' aria-current="true"' : ''}>
-              <img src="${esc(im.s)}" alt="" width="120" height="120" loading="lazy">
+              ${productPhoto(im, 's')}
             </button>`,
             )
             .join('')}
@@ -239,7 +253,7 @@ export function detailHTML({ product, qty, category, related, qtyOf }) {
       <article class="detail-grid">
         <div class="gallery">
           <div class="gallery-main">
-            ${first ? `<img id="gallery-img" src="${esc(first.l)}" alt="${esc(product.name)}" width="${first.w}" height="${first.h}">` : shapeIcon(product.cat)}
+            ${first ? productPhoto(first, 'l', product.name) : shapeIcon(product.cat)}
           </div>
           ${thumbs}
         </div>
@@ -313,7 +327,7 @@ export function cartBodyHTML(lines) {
           return `
         <li class="line" data-line="${product.id}">
           <a class="line-img" href="#/p/${product.id}" tabindex="-1" aria-hidden="true">
-            ${img ? `<img src="${esc(img.s)}" alt="" width="72" height="72" loading="lazy">` : shapeIcon(product.cat)}
+            ${img ? productPhoto(img, 's') : shapeIcon(product.cat)}
           </a>
           <div class="line-main">
             <a class="line-name" href="#/p/${product.id}">${esc(product.name)}</a>

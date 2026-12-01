@@ -56,14 +56,17 @@ export function totals(cart, productsById) {
 /** Drop anything that is not a known product with a valid quantity; clamp to current stock. */
 export function sanitize(raw, productsById) {
   if (!Array.isArray(raw)) return [];
-  let cart = [];
+  const saved = new Map();
   for (const entry of raw) {
     const id = Number(entry && entry.id);
     const qty = Number(entry && entry.qty);
     const product = productsById.get(id);
     if (!product || !Number.isFinite(qty) || qty < 1) continue;
-    cart = setQty(cart, product, qty).cart;
+    saved.set(id, { product, qty });
   }
+  // Two formerly separate SKUs can now refer to one stock pool.
+  let cart = [];
+  for (const { product, qty } of saved.values()) cart = add(cart, product, Math.floor(qty)).cart;
   return cart;
 }
 

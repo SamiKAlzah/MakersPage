@@ -55,7 +55,10 @@ async function init() {
     state.types = data.types;
     const catNames = Object.fromEntries(data.categories.map((c) => [c.id, c.name]));
     state.products = indexProducts(data.products, catNames);
-    state.byId = new Map(state.products.map((p) => [p.id, p]));
+    for (const product of state.products) {
+      state.byId.set(product.id, product);
+      for (const oldId of product.formerIds ?? []) state.byId.set(oldId, product);
+    }
   } catch (err) {
     console.error('Catalog failed to load', err);
     main.innerHTML = V.loadErrorHTML();
@@ -78,7 +81,12 @@ async function init() {
 
 function parseRoute() {
   const [kind, value] = location.hash.replace(/^#\/?/, '').split('/');
-  if (kind === 'p' && value) return { name: 'product', id: Number(value), nav: 'store' };
+  if (kind === 'p' && value) {
+    const requested = Number(value);
+    const id = state.byId.get(requested)?.id ?? requested;
+    if (id !== requested) history.replaceState(null, '', `#/p/${id}`);
+    return { name: 'product', id, nav: 'store' };
+  }
   if (kind === 'c' && state.catById.has(value)) return { name: 'list', cat: value, nav: 'store' };
   if (kind === 'store') return { name: 'list', cat: 'all', nav: 'store' };
   if (FORMS[kind]) return { name: 'request', kind, preset: value, nav: kind };
@@ -349,10 +357,7 @@ function showGalleryImage(button) {
   const product = state.byId.get(state.route.id);
   const image = product?.images[Number(button.dataset.thumb)];
   if (!image) return;
-  const img = $('#gallery-img');
-  img.src = image.l;
-  img.width = image.w;
-  img.height = image.h;
+  $('.gallery-main').innerHTML = V.productPhoto(image, 'l', product.name);
   for (const thumb of document.querySelectorAll('.thumb')) {
     if (thumb === button) thumb.setAttribute('aria-current', 'true');
     else thumb.removeAttribute('aria-current');
@@ -402,8 +407,10 @@ function changeQty(button, kind, id, delta) {
     kind === 'remove' ? { cart: Cart.remove(state.cart, id), qty: 0, capped: false } : Cart.add(state.cart, product, delta);
   commit(result.cart);
 
-  if (result.capped) toast('هذه كل الكمية المتوفرة من هذا المنتج');
-  else if (kind === 'add') toast('أُضيف إلى السلة');
+  if (delta > 0 && result.qty === product.stock) {
+    const message = result.capped ? 'لا يمكن زيادة الكمية' : 'أُضيفت آخر قطعة متاحة إلى السلة';
+    toast(`${message}. الحد المتاح: ${V.unitsLabel(product.stock)}.`);
+  } else if (kind === 'add') toast('أُضيف إلى السلة');
 
   const scope = slot ?? (inDrawer ? $(`.line[data-line="${id}"]`, drawer) : null);
   const target =
